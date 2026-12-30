@@ -92,7 +92,7 @@ function render(){
   if(page==='pantry'){
     rows=db.pantry.map(id=>{
       const x=get(db.ingredients,id)
-      return `<div class="line item"><section><b>${esc(x.name)}</b><div class="meta">${esc(x.category)} · ${x.usage.map(t=>pages[t]).join(' / ')}</div></section>${ib('edit','edit','编辑',id)}${ib('remove','trash','删除',id)}</div>`
+      return `<div class="line item"><section><b>${esc(x.name)}</b><div class="meta">${esc(x.category)}</div></section>${ib('edit','edit','编辑',id)}${ib('remove','trash','删除',id)}</div>`
     })
   }else if(page==='shopping'){
     extra=btn('choose','从菜谱和酒单添加','','wide')
@@ -116,9 +116,12 @@ function editor(type,id){
   const x=get(type==='pantry'?db.ingredients:type==='shopping'?db.shopping:db.recipes,id)||{}
   const bar=type==='bar', recipe=bar||type==='kitchen'
   const names='<datalist id="names">'+db.ingredients.map(i=>'<option value="'+esc(i.name)+'"></option>').join('')+'</datalist>'
-  let html=names+field(recipe?bar?'酒名':'菜谱名称':'食材名称','name',x.name,'required'+(recipe?'':' list="names"'))
+  let html=(type==='pantry'?'':names)+field(recipe?bar?'酒名':'菜谱名称':'食材名称','name',x.name,'required'+(type==='shopping'?' list="names"':' autocomplete="off"'))
   if(type==='pantry'){
-    html+=field('分类','category',x.category,'required')+'<label>使用场景<select name="usage">'+['both','kitchen','bar'].map(t=>`<option value="${t}" ${x.usage?.length===1&&x.usage[0]===t?'selected':''}>${pages[t]||'厨房和酒吧'}</option>`).join('')+'</select></label>'
+    const categories=['鲜肉类','调味肉类','蔬菜类','水果类','调味品类','主食类','酒类','饮料类','其他']
+    if(x.category&&!categories.includes(x.category))categories.push(x.category)
+    html+='<label>分类<select required name="category"><option value="" disabled selected>请选择分类</option>'+
+      categories.map(c=>`<option ${c===x.category?'selected':''} value="${esc(c)}">${esc(c)}</option>`).join('')+'</select></label>'
   }else if(recipe){
     html+='<label>成品图片（可选）<input type="file" name="image" accept="image/*"></label>'+(x.image?'<label class="check"><input type="checkbox" name="removeImage">移除原图</label>':'')
     html+=bar?field('基酒','base',x.base)+field('酒杯','glass',x.glass)+field('调酒技法','method',x.method)+field('风味','flavor',x.flavor):field('预计时间（分钟）','time',x.time,'type="number" min="0"')+field('厨具','tools',x.tools)
@@ -137,7 +140,7 @@ function editor(type,id){
         const items=[...form.querySelectorAll('.material')].map(row=>{
           const [n,a,u]=[...row.querySelectorAll('input')].map(el=>el.value.trim())
           if(!n||!u||!(Number(a)>0))throw Error('请填写食材、正数用量和单位')
-          return {ingredient_id:ingredient(next,n,type),amount:Number(a),unit:u}
+          return {ingredient_id:ingredient(next,n),amount:Number(a),unit:u}
         })
         const r={id:id||uid(),type,name,items,favorite:x.favorite||false,steps:val('steps'),notes:val('notes'),rating:Number(val('rating')),image:f.has('removeImage')?'':x.image||''}
         for(const k of bar?['base','glass','flavor','method']:['time','tools'])r[k]=val(k)
@@ -151,9 +154,9 @@ function editor(type,id){
       }else if(type==='pantry'){
         const existing=findName(next.ingredients,name)
         if(existing&&existing.id!==id&&(id||next.pantry.includes(existing.id)))return note('已有同名食材，请选择其他名称')
-        if(!val('category'))return note('请输入分类')
-        const ref=id||existing?.id||ingredient(next,name,'kitchen')
-        Object.assign(get(next.ingredients,ref),{name,category:val('category'),usage:val('usage')==='both'?['kitchen','bar']:[val('usage')]})
+        if(!val('category'))return note('请选择分类')
+        const ref=id||existing?.id||ingredient(next,name)
+        Object.assign(get(next.ingredients,ref),{name,category:val('category')})
         if(!id)next.pantry.unshift(ref)
       }else{
         const existing=findName(next.shopping,name)

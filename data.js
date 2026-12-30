@@ -3,12 +3,13 @@ const photos = ['1546964124-0cce460f38ef','1470337458703-46ad1756a187','15511830
 const uid = () => 'id_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)
 const normalize = s => s.normalize('NFKC').trim().toLowerCase()
 const findName = (list,name) => list.find(x=>normalize(x.name)===normalize(name))
-function ingredient(db,name,type){
+function ingredient(db,name){
   let item=findName(db.ingredients,name)
   if(!item){
-    item={id:uid(),name,category:'其他',usage:[type]}
+    // Keep the legacy field for compatibility with 1.0 backups.
+    item={id:uid(),name,category:'其他',usage:['kitchen','bar']}
     db.ingredients.push(item)
-  }else if(!db.pantry.includes(item.id) && !item.usage.includes(type)) item.usage.push(type)
+  }
   return item.id
 }
 function example(){
@@ -17,7 +18,7 @@ function example(){
     const type=i%2?'bar':'kitchen'
     const items=materials.split(' ').map(row=>{
       const [,n,a,unit]=row.match(/^([^\d]+)([\d.]+)(.+)$/)
-      return {ingredient_id:ingredient(db,n,type),amount:Number(a),unit}
+      return {ingredient_id:ingredient(db,n),amount:Number(a),unit}
     })
     db.recipes.push({id:uid(),name,type,rating,items,steps,image:photos[i],favorite:i===0||i===3,notes:'',...extra})
   }
@@ -27,7 +28,7 @@ function example(){
   add(5,'玛格丽特 Margarita',4.6,'龙舌兰酒50ml 橙味利口酒20ml 青柠1个 盐1g 冰块6块','用青柠擦拭杯沿，蘸薄盐。\n青柠榨汁，与两种酒加冰摇匀，滤入杯中。',{base:'龙舌兰酒',glass:'鸡尾酒杯',method:'摇和',flavor:'柑橘果香，微咸清爽'})
   add(0,'迷迭香煎牛排',4.9,'牛排1块 迷迭香2枝 黄油20g 芦笋4根 盐2g 黑胡椒1g','擦干牛排，两面撒盐和黑胡椒。\n热锅下牛排，两面煎至上色。加入黄油和迷迭香，不断淋油至熟。\n牛排静置时煎熟芦笋，一起装盘。',{time:'30',tools:'铸铁锅、夹子'})
   add(1,'古典鸡尾酒',4.9,'波本威士忌60ml 苦精2滴 糖浆5ml 橙皮1片 冰块1块','在杯中混合糖浆、苦精和威士忌。\n加入大块冰，搅拌至杯壁冰凉。\n挤压橙皮释放香气，擦过杯口后放入杯中。',{base:'波本威士忌',glass:'古典杯',method:'搅拌',flavor:'醇厚微甜，橙香与木质尾韵'})
-  for(const [category,names] of Object.entries({'调味品':'盐 黑胡椒','乳制品':'黄油 淡奶油','果蔬':'青柠 蘑菇','酒类':'波本威士忌 白朗姆酒','甜味剂':'糖浆','其他':'冰块'})){
+  for(const [category,names] of Object.entries({'调味品类':'盐 黑胡椒 糖浆','水果类':'青柠','蔬菜类':'蘑菇','酒类':'波本威士忌 白朗姆酒','其他':'冰块 黄油 淡奶油'})){
     for(const name of names.split(' ')){
       const item=findName(db.ingredients,name)
       item.category=category
