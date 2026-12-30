@@ -64,7 +64,8 @@ function home(){
   const now=new Date(), offset=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000)-db.day
   const pick=t=>{
     const list=db.recipes.filter(r=>r.type===t)
-    const r=list[(list.length-1+offset%list.length+list.length)%list.length]
+    const cover=Math.max(0,list.findIndex(r=>r.image===photos[t==='kitchen'?0:1]))
+    const r=list[(cover+offset%list.length+list.length)%list.length]
     return r?card(r):btn('new',icon('plus')+(t==='bar'?'添加鸡尾酒':'添加菜谱'),t,'empty')
   }
   return `<div class="line"><h2>${icon('shine')}今日推荐</h2><time>${now.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'})}</time></div>
@@ -207,7 +208,10 @@ function backup(){
     try{
       const next=validate(JSON.parse(await form.querySelector('input').files[0].text()))
       if(!modal.open||form!==$('form'))return
-      if(!confirm('恢复 '+next.pantry.length+' 种食材、'+next.recipes.length+' 份配方和 '+next.shopping.length+' 项采购记录？当前数据将被覆盖。'))return
+      const before=next.recipes.length
+      addCookbook(next)
+      const added=next.recipes.length-before
+      if(!confirm('恢复 '+next.pantry.length+' 种食材、'+before+' 份配方和 '+next.shopping.length+' 项采购记录？'+(added?'另补充 '+added+' 份内置配方。':'')+'当前数据将被覆盖。'))return
       save(next)
       $('[data-a="home"]').disabled=false
       modal.close()
@@ -286,8 +290,12 @@ main.onchange=e=>{
 $('[data-a="backup"]').innerHTML=icon('settings')
 try{
   const raw=localStorage.getItem(key)
-  if(raw===null)save(example())
-  else db=validate(JSON.parse(raw))
+  db=raw===null?example():validate(JSON.parse(raw))
+  if(!db.cookbookVersion){
+    const next=structuredClone(db)
+    addCookbook(next)
+    try{save(next)}catch(error){note(error.message)}
+  }
   render()
 }catch{
   main.textContent='无法读取本地数据。请检查浏览器存储权限，或从右上角恢复备份。'
